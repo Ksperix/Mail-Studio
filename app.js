@@ -19,6 +19,11 @@
   let rightTab = 'block';
   let cachedSignatureHtml = '';
 
+  let previewFrameReady = false;
+  let pendingPreviewHtml = null;
+  let lastSrcdocHtml = null;
+  let queueRequestId = 0;
+
   const el = {
     templateSelect: document.getElementById('templateSelect'),
     newFromTemplateBtn: document.getElementById('newFromTemplateBtn'),
@@ -98,15 +103,33 @@
     return i;
   }
 
+  function ensureUniqueBlockIds(blocks) {
+    const seen = new Set();
+    return (Array.isArray(blocks) ? blocks : []).map((b) => {
+      const next = clone(b);
+      if (!next || typeof next !== 'object') return null;
+      if (!next.id || seen.has(next.id)) {
+        next.id = uid(next.type || 'blk');
+      }
+      seen.add(next.id);
+      return next;
+    }).filter(Boolean);
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STATE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.blocks) && parsed.theme) return parsed;
+        if (parsed && Array.isArray(parsed.blocks) && parsed.theme) {
+          parsed.blocks = ensureUniqueBlockIds(parsed.blocks);
+          return parsed;
+        }
       }
     } catch (_) {}
-    return clone(window.EMAIL_TEMPLATES.angel_update);
+    const fallback = clone(window.EMAIL_TEMPLATES.angel_update);
+    fallback.blocks = ensureUniqueBlockIds(fallback.blocks);
+    return fallback;
   }
 
   function saveState() {
@@ -172,12 +195,15 @@
     if (gasConfig.rememberPin && gasConfig.pin) {
       toStore.pin = gasConfig.pin;
     }
-    localStorage.setItem(GAS_KEY, JSON.stringify(toStore));
+
+    try {
+      localStorage.setItem(GAS_KEY, JSON.stringify(toStore));
+    } catch (_) {}
     updateGasIndicator();
   }
 
   function updateGasIndicator() {
-    el.gasStatusDot.classList.toggle('ok', Boolean(gasConfig.pin));
+    el.gasStatusDot?.classList.toggle('ok', Boolean(gasConfig.pin));
   }
 
   function toast(message) {
@@ -189,17 +215,54 @@
   }
 
   function setStatus(box, type, text) {
+    if (!box) return;
     box.className = `status-box ${type}`;
     box.textContent = text;
   }
 
   function openModal(id) {
-    document.getElementById(id).classList.remove('hidden');
+    document.getElementById(id)?.classList.remove('hidden');
     refreshIcons();
   }
 
   function closeModal(id) {
-    document.getElementById(id).classList.add('hidden');
+    document.getElementById(id)?.classList.add('hidden');
+  }
+
+  async function copyTextSafe(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function downloadBlob(content, mimeType, filename) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function getSelectedBlock() {
@@ -207,14 +270,19 @@
   }
 
   function loadTemplateObject(tplObj, label = '') {
-    docState = clone(tplObj);
+    if (!tplObj || !Array.isArray(tplObj.blocks) || !tplObj.theme) {
+      toast('Nieprawidłowy format szablonu.');
+      return;
+    }
+    const next = clone(tplObj);
+    next.blocks = ensureUniqueBlockIds(next.blocks);
+    docState = next;
     selectedBlockId = docState.blocks[0]?.id || null;
     el.metaSubject.value = docState.subject || '';
     el.metaPreheader.value = docState.preheader || '';
-    el.previewFrame.dataset.initialized = '0';
     renderBlockList();
     renderInspector();
-    updatePreviewAndPersist();
+    updatePreviewAndPersist({ resetScroll: true });
     if (label) toast(`Załadowano szablon: ${label}`);
   }
 
@@ -275,7 +343,8 @@
       const sub = document.createElement('div');
       sub.className = 'list-card-sub';
       const count = tpl.data?.blocks?.length || 0;
-      const dateStr = tpl.updatedAt ? new Date(tpl.updatedAt).toLocaleDateString('pl-PL') : '';
+      const d = tpl.updatedAt ? new Date(tpl.updatedAt) : null;
+      const dateStr = d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('pl-PL') : '';
       sub.textContent = `${count} bloków${dateStr ? ' • zaktualizowano ' + dateStr : ''}`;
       meta.append(title, sub);
 
@@ -371,6 +440,7 @@
         btn.append(makeLucideIcon(meta.icon), labelSpan);
         btn.addEventListener('click', () => {
           const block = meta.create();
+          if (!block.id) block.id = uid(block.type || key);
           docState.blocks.push(block);
           selectedBlockId = block.id;
           rightTab = 'block';
@@ -390,24 +460,60 @@
     refreshIcons();
   }
 
-  function updatePreviewAndPersist() {
+  function applyPreviewHtml(html, resetScroll = false) {
+    const frame = el.previewFrame;
+    if (!frame) return;
+
+    if (!previewFrameReady) {
+      pendingPreviewHtml = html;
+      if (frame.dataset.srcdocSet !== '1') {
+        lastSrcdocHtml = html;
+        frame.dataset.srcdocSet = '1';
+        frame.srcdoc = html;
+      }
+      return;
+    }
+
+    let doc;
+    try {
+      doc = frame.contentDocument;
+    } catch (_) {
+      doc = null;
+    }
+
+    if (!doc || !doc.body || !doc.head) {
+      previewFrameReady = false;
+      pendingPreviewHtml = html;
+      lastSrcdocHtml = html;
+      frame.dataset.srcdocSet = '1';
+      frame.srcdoc = html;
+      return;
+    }
+
+    const scrollY = resetScroll ? 0 : (frame.contentWindow?.scrollY || 0);
+    const headMatch = html.match(/<head[^>]*>([\s\S]*)<\/head>/i);
+    const bodyMatch = html.match(/<body([^>]*)>([\s\S]*)<\/body>/i);
+
+    if (headMatch) {
+      doc.head.innerHTML = headMatch[1];
+    }
+
+    if (bodyMatch) {
+      const attrs = bodyMatch[1] || '';
+      const styleMatch = attrs.match(/\bstyle=(["'])([\s\S]*?)\1/i);
+      doc.body.setAttribute('style', styleMatch ? styleMatch[2] : '');
+      doc.body.style.backgroundColor = docState.theme.outerBg || '#f4f6fb';
+      doc.body.innerHTML = bodyMatch[2];
+    }
+
+    frame.contentWindow?.scrollTo(0, scrollY);
+  }
+
+  function updatePreviewAndPersist(options = {}) {
     saveState();
     const sigHtml = el.toggleSignaturePreview.checked ? cachedSignatureHtml : '';
     const html = renderEmailHtml(docState, { signatureHtml: sigHtml });
-
-    const frame = el.previewFrame;
-    const prevDoc = frame.contentDocument;
-    if (prevDoc && prevDoc.body && frame.dataset.initialized === '1') {
-      const scrollY = frame.contentWindow?.scrollY || 0;
-      const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-      const outerBg = docState.theme.outerBg || '#f4f6fb';
-      prevDoc.body.style.backgroundColor = outerBg;
-      if (bodyMatch) prevDoc.body.innerHTML = bodyMatch[1];
-      frame.contentWindow?.scrollTo(0, scrollY);
-    } else {
-      frame.dataset.initialized = '1';
-      frame.srcdoc = html;
-    }
+    applyPreviewHtml(html, Boolean(options.resetScroll));
 
     for (const item of el.blockList.querySelectorAll('.block-item')) {
       const b = docState.blocks.find((x) => x.id === item.dataset.id);
@@ -557,15 +663,56 @@
     inp.step = String(step);
     inp.placeholder = placeholder;
     inp.value = value === undefined || value === null || value === '' ? '' : String(value);
+
+    const clamp = (n) => Math.min(max, Math.max(min, n));
+
     inp.addEventListener('input', () => {
-      if (inp.value === '' && placeholder) {
-        onInput('');
-      } else {
-        onInput(Number(inp.value) || 0);
+      if (inp.value === '') {
+        if (placeholder) {
+          onInput('');
+          updatePreviewAndPersist();
+        }
+        return;
       }
+      const num = Number(inp.value);
+      if (Number.isNaN(num)) return;
+      onInput(clamp(num));
       updatePreviewAndPersist();
     });
+
+    inp.addEventListener('blur', () => {
+      if (inp.value === '') {
+        if (placeholder) {
+          onInput('');
+        } else {
+          const fallback = clamp(0);
+          inp.value = String(fallback);
+          onInput(fallback);
+        }
+        updatePreviewAndPersist();
+        return;
+      }
+      const num = Number(inp.value);
+      if (!Number.isNaN(num)) {
+        const clamped = clamp(num);
+        if (clamped !== num) inp.value = String(clamped);
+        onInput(clamped);
+        updatePreviewAndPersist();
+      }
+    });
+
     return inp;
+  }
+
+  function normalizeHexColor(val) {
+    const trimmed = String(val || '').trim();
+    const short = trimmed.match(/^#([0-9a-fA-F]{3})$/);
+    if (short) {
+      const [r, g, b] = short[1];
+      return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
+    return null;
   }
 
   function makeColorField(labelText, value, onInput, allowEmpty = false) {
@@ -579,7 +726,7 @@
 
     const picker = document.createElement('input');
     picker.type = 'color';
-    picker.value = /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : '#2563eb';
+    picker.value = normalizeHexColor(value) || '#2563eb';
 
     const hex = document.createElement('input');
     hex.type = 'text';
@@ -592,9 +739,23 @@
       updatePreviewAndPersist();
     });
     hex.addEventListener('input', () => {
-      if (/^#[0-9a-fA-F]{6}$/.test(hex.value)) picker.value = hex.value;
-      onInput(hex.value.trim());
-      updatePreviewAndPersist();
+      const trimmed = hex.value.trim();
+      if (allowEmpty && trimmed === '') {
+        onInput('');
+        updatePreviewAndPersist();
+        return;
+      }
+      const normalized = normalizeHexColor(trimmed);
+      if (normalized) {
+        picker.value = normalized;
+        onInput(trimmed);
+        updatePreviewAndPersist();
+        return;
+      }
+      if (/^(transparent|rgba?\([^)]+\))$/i.test(trimmed)) {
+        onInput(trimmed);
+        updatePreviewAndPersist();
+      }
     });
 
     row.append(picker, hex);
@@ -642,7 +803,7 @@
   }
 
   // Wizualne wyrównanie poziome
-  function makeHorizontalAlignField(labelText, value, onChange, includeJustify = true) {
+  function makeHorizontalAlignField(labelText, value, onChange, includeJustify = true, isButton = false) {
     const wrap = document.createElement('div');
     wrap.className = 'field';
     const span = document.createElement('span');
@@ -656,7 +817,9 @@
       ['center', 'align-center', 'Wyśrodkuj'],
       ['right', 'align-right', 'Do prawej'],
     ];
-    if (includeJustify) opts.push(['justify', 'align-justify', 'Wyjustuj']);
+    if (includeJustify) {
+      opts.push(['justify', 'align-justify', isButton ? 'Pełna szerokość' : 'Wyjustuj']);
+    }
 
     const buttons = [];
     opts.forEach(([val, iconName, title]) => {
@@ -679,7 +842,7 @@
     return wrap;
   }
 
-  // Wizualne wyrównanie pionowe (inline SVG — pewne wyświetlanie bez ryzyka braku nazwy w pakiecie)
+  // Wizualne wyrównanie pionowe (inline SVG)
   function makeVerticalAlignSvg(pos) {
     if (pos === 'top') {
       return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2.5h12"/><rect x="5" y="5" width="6" height="8" rx="1.2"/></svg>';
@@ -726,7 +889,7 @@
     return wrap;
   }
 
-  // Pole tekstowe z paskiem B / I / U / Wstaw link (bez konieczności znajomości Markdowna)
+  // Pole tekstowe z paskiem B / I / U / Wstaw link
   function makeRichTextArea(labelText, value, onInput, rows = 4) {
     const wrap = document.createElement('div');
     wrap.className = 'field rt-wrap';
@@ -769,8 +932,8 @@
       const end = ta.selectionEnd ?? ta.value.length;
       const selected = ta.value.slice(start, end) || fallbackText;
       const inserted = `${prefix}${selected}${suffix}`;
-      ta.value = ta.value.slice(0, start) + inserted + ta.value.slice(end);
       ta.focus();
+      ta.setRangeText(inserted, start, end, 'select');
       ta.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
       onInput(ta.value);
       updatePreviewAndPersist();
@@ -787,6 +950,7 @@
         s.textContent = textLabel;
         btn.appendChild(s);
       }
+      btn.addEventListener('mousedown', (e) => e.preventDefault());
       btn.addEventListener('click', onClick);
       return btn;
     };
@@ -809,10 +973,14 @@
       'Link'
     );
 
-    cancelLinkBtn.addEventListener('click', () => linkPanel.classList.add('hidden'));
-    applyLinkBtn.addEventListener('click', () => {
+    const closeLinkPanel = () => {
+      linkPanel.classList.add('hidden');
+      ta.focus();
+    };
+
+    const submitLink = () => {
       const rawUrl = linkUrlInput.value.trim();
-      if (!rawUrl || rawUrl === 'https://') {
+      if (!rawUrl || /^https?:\/\/$/i.test(rawUrl)) {
         linkUrlInput.focus();
         return;
       }
@@ -821,14 +989,31 @@
         : rawUrl.includes('@') && !rawUrl.includes('/')
           ? `mailto:${rawUrl}`
           : `https://${rawUrl}`;
-      const labelTxt = linkTextInput.value.trim() || normalizedUrl.replace(/^mailto:/i, '');
-      const md = `[${labelTxt}](${normalizedUrl})`;
+      const safeUrl = normalizedUrl.replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\s+/g, '%20');
+      const rawLabel = linkTextInput.value.trim() || normalizedUrl.replace(/^mailto:/i, '');
+      const safeLabel = rawLabel.replace(/\[/g, '(').replace(/\]/g, ')');
+      const md = `[${safeLabel}](${safeUrl})`;
       const [start, end] = savedRange;
-      ta.value = ta.value.slice(0, start) + md + ta.value.slice(end);
+      ta.focus();
+      ta.setRangeText(md, start, end, 'end');
       linkPanel.classList.add('hidden');
       onInput(ta.value);
       updatePreviewAndPersist();
-      ta.focus();
+    };
+
+    cancelLinkBtn.addEventListener('click', closeLinkPanel);
+    applyLinkBtn.addEventListener('click', submitLink);
+
+    [linkTextInput, linkUrlInput].forEach((input) => {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitLink();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeLinkPanel();
+        }
+      });
     });
 
     toolbar.append(
@@ -853,8 +1038,9 @@
     el.tabGlobalBtn.classList.toggle('active', rightTab === 'global');
   }
 
-  function renderInspector() {
+  function renderInspector(preserveScroll = false) {
     const root = el.inspectorBody;
+    const prevScroll = preserveScroll ? root.scrollTop : 0;
     root.innerHTML = '';
 
     if (rightTab === 'global') {
@@ -895,6 +1081,7 @@
           )
         )
       );
+      if (preserveScroll) root.scrollTop = prevScroll;
       refreshIcons();
       return;
     }
@@ -1043,7 +1230,7 @@
             icon: '✨',
             highlight: false,
           });
-          renderInspector();
+          renderInspector(true);
           updatePreviewAndPersist();
         });
 
@@ -1075,7 +1262,7 @@
           del.append(makeLucideIcon('trash-2'), document.createTextNode('Usuń'));
           del.addEventListener('click', () => {
             b.items.splice(idx, 1);
-            renderInspector();
+            renderInspector(true);
             updatePreviewAndPersist();
           });
           head.append(hTitle, del);
@@ -1189,7 +1376,8 @@
               b.type === 'button' ? 'Wyrównanie (4 = pełna szer.)' : 'Wyrównanie poziome',
               b.align,
               (v) => (b.align = v),
-              b.type !== 'image'
+              b.type !== 'image',
+              b.type === 'button'
             )
           : null,
         hasValign ? makeVerticalAlignField('Wyrównanie pionowe', b.valign || (b.type === 'infoCard' ? 'top' : 'middle'), (v) => (b.valign = v)) : null,
@@ -1208,18 +1396,72 @@
       )
     );
 
+    if (preserveScroll) root.scrollTop = prevScroll;
     refreshIcons();
   }
 
+  // Walidacja i normalizacja listy odbiorców (obsługuje przecinki i średniki, również poza cudzysłowami)
+  function splitRecipientList(raw) {
+    const input = String(raw || '').trim();
+    if (!input) return [];
+    const parts = [];
+    let current = '';
+    let inQuotes = false;
+    let escaped = false;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input[i];
+      if (escaped) {
+        current += ch;
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        current += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        inQuotes = !inQuotes;
+        current += ch;
+        continue;
+      }
+      if ((ch === ',' || ch === ';') && !inQuotes) {
+        const trimmed = current.trim();
+        if (trimmed) parts.push(trimmed);
+        current = '';
+        continue;
+      }
+      current += ch;
+    }
+    const tail = current.trim();
+    if (tail) parts.push(tail);
+    return parts;
+  }
+
+  function validateRecipients(raw, fieldLabel) {
+    const items = splitRecipientList(raw);
+    if (!items.length) return { value: '', error: '' };
+    const emailRe = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+    for (const entry of items) {
+      const m = entry.match(/<([^<>]+)>$/);
+      const addr = (m ? m[1] : entry).trim();
+      if (!emailRe.test(addr)) {
+        return { value: '', error: `Niepoprawny adres e-mail w polu „${fieldLabel}”: ${entry}` };
+      }
+    }
+    return { value: items.join(', '), error: '' };
+  }
+
   // Komunikacja z Vercel serverless proxy (/api/gas)
-  async function callGas(payload) {
-    if (!gasConfig.pin) {
+  async function callGas(payload, pinOverride = null) {
+    const pin = pinOverride !== null ? pinOverride : gasConfig.pin;
+    if (!pin) {
       throw new Error('Najpierw wpisz hasło dostępu (APP_ACCESS_PIN) w oknie GAS.');
     }
     const res = await fetch('/api/gas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, pin: gasConfig.pin }),
+      body: JSON.stringify({ ...payload, pin }),
     });
     const text = await res.text();
     let data;
@@ -1277,19 +1519,26 @@
   }
 
   async function loadScheduledQueue() {
+    const reqId = ++queueRequestId;
     el.scheduledList.innerHTML = '';
     if (!gasConfig.pin) {
       setStatus(el.queueStatusBox, 'info', 'Wpisz najpierw APP_ACCESS_PIN w oknie GAS, aby zobaczyć kolejkę.');
       return;
     }
+
+    el.refreshQueueBtn.disabled = true;
     setStatus(el.queueStatusBox, 'info', 'Pobieranie zaplanowanych wiadomości...');
     try {
       const res = await callGas({ action: 'listScheduled' });
-      const items = res.items || [];
+      if (reqId !== queueRequestId) return;
+
+      const items = Array.isArray(res.items) ? res.items : [];
+      el.scheduledList.innerHTML = '';
       if (items.length === 0) {
         setStatus(el.queueStatusBox, 'ok', 'Kolejka jest pusta — brak zaplanowanych wiadomości.');
         return;
       }
+
       el.queueStatusBox.className = 'status-box hidden';
       items.forEach((item) => {
         const card = document.createElement('div');
@@ -1308,7 +1557,10 @@
 
         const sub = document.createElement('div');
         sub.className = 'list-card-sub';
-        const dt = item.sendAt ? new Date(item.sendAt).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const d = item.sendAt ? new Date(item.sendAt) : null;
+        const dt = d && !Number.isNaN(d.getTime())
+          ? d.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' })
+          : '—';
         sub.textContent = `Do: ${item.to} • ${dt}${item.lastError ? ' • ' + item.lastError : ''}`;
 
         meta.append(title, sub);
@@ -1334,11 +1586,27 @@
         el.scheduledList.appendChild(card);
       });
     } catch (err) {
+      if (reqId !== queueRequestId) return;
       setStatus(el.queueStatusBox, 'error', err.message);
+    } finally {
+      if (reqId === queueRequestId) {
+        el.refreshQueueBtn.disabled = false;
+      }
     }
   }
 
   function init() {
+    el.previewFrame.addEventListener('load', () => {
+      previewFrameReady = true;
+      if (pendingPreviewHtml !== null && pendingPreviewHtml !== lastSrcdocHtml) {
+        const latest = pendingPreviewHtml;
+        pendingPreviewHtml = null;
+        applyPreviewHtml(latest);
+      } else {
+        pendingPreviewHtml = null;
+      }
+    });
+
     populateTemplateSelect();
     buildAddBlockPopover();
 
@@ -1396,13 +1664,11 @@
     });
 
     el.exportTemplatesBtn.addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(customTemplates, null, 2)], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `mail-studio-szablony-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(
+        JSON.stringify(customTemplates, null, 2),
+        'application/json;charset=utf-8',
+        `mail-studio-szablony-${Date.now()}.json`
+      );
     });
 
     el.importTemplatesInput.addEventListener('change', async (e) => {
@@ -1413,12 +1679,14 @@
         if (!Array.isArray(parsed)) throw new Error('Plik musi zawierać listę szablonów.');
         let added = 0;
         parsed.forEach((tpl) => {
-          if (tpl && tpl.name && tpl.data && Array.isArray(tpl.data.blocks)) {
+          if (tpl && tpl.name && tpl.data && Array.isArray(tpl.data.blocks) && tpl.data.theme) {
+            const cleanData = clone(tpl.data);
+            cleanData.blocks = ensureUniqueBlockIds(cleanData.blocks);
             customTemplates.push({
               id: uid('tpl'),
               name: String(tpl.name),
               updatedAt: tpl.updatedAt || new Date().toISOString(),
-              data: tpl.data,
+              data: cleanData,
             });
             added++;
           }
@@ -1439,8 +1707,24 @@
       el.addBlockPopover.classList.toggle('hidden');
     });
     document.addEventListener('click', (e) => {
-      if (!el.addBlockPopover.classList.contains('hidden') && !el.addBlockPopover.contains(e.target) && e.target !== el.addBlockTrigger) {
+      if (
+        !el.addBlockPopover.classList.contains('hidden') &&
+        !el.addBlockPopover.contains(e.target) &&
+        !el.addBlockTrigger.contains(e.target)
+      ) {
         el.addBlockPopover.classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!el.addBlockPopover.classList.contains('hidden')) {
+        el.addBlockPopover.classList.add('hidden');
+        return;
+      }
+      const openModals = [...document.querySelectorAll('.modal-backdrop:not(.hidden)')];
+      if (openModals.length > 0) {
+        openModals[openModals.length - 1].classList.add('hidden');
       }
     });
 
@@ -1476,12 +1760,15 @@
     });
 
     el.copyHtmlBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(renderEmailHtml(docState));
-      toast('Skopiowano kod HTML do schowka!');
+      const ok = await copyTextSafe(renderEmailHtml(docState));
+      toast(ok ? 'Skopiowano kod HTML do schowka!' : 'Nie udało się skopiować HTML — użyj przycisku „Kod HTML”.');
     });
 
     el.copyVisualBtn.addEventListener('click', async () => {
       try {
+        if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+          throw new Error('Brak wsparcia ClipboardItem');
+        }
         await navigator.clipboard.write([
           new ClipboardItem({
             'text/html': new Blob([renderEmailHtml(docState)], { type: 'text/html' }),
@@ -1499,28 +1786,16 @@
       openModal('htmlModal');
     });
     el.copyModalHtmlBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(el.htmlOutputArea.value);
-      toast('Skopiowano kod HTML!');
+      const ok = await copyTextSafe(el.htmlOutputArea.value);
+      toast(ok ? 'Skopiowano kod HTML!' : 'Zaznacz tekst ręcznie i skopiuj (Cmd/Ctrl+C).');
     });
 
     el.downloadHtmlBtn.addEventListener('click', () => {
-      const blob = new Blob([renderEmailHtml(docState)], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `mail-${Date.now()}.html`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(renderEmailHtml(docState), 'text/html;charset=utf-8', `mail-${Date.now()}.html`);
     });
 
     el.exportJsonBtn.addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(docState, null, 2)], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `mail-studio-projekt-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(JSON.stringify(docState, null, 2), 'application/json;charset=utf-8', `mail-studio-projekt-${Date.now()}.json`);
     });
 
     el.importJsonInput.addEventListener('change', async (e) => {
@@ -1528,7 +1803,7 @@
       if (!file) return;
       try {
         const parsed = JSON.parse(await file.text());
-        if (!Array.isArray(parsed.blocks) || !parsed.theme) throw new Error('Zły format pliku.');
+        if (!parsed || !Array.isArray(parsed.blocks) || !parsed.theme) throw new Error('Zły format pliku.');
         loadTemplateObject(parsed, 'projekt JSON');
       } catch (err) {
         toast('Nie udało się wczytać JSON: ' + err.message);
@@ -1555,28 +1830,39 @@
     });
 
     el.saveGasBtn.addEventListener('click', () => {
+      const nextAlias = el.gasFromAliasInput.value.trim();
+      if (nextAlias.toLowerCase() !== (gasConfig.fromAlias || '').toLowerCase()) {
+        cachedSignatureHtml = '';
+      }
       gasConfig = {
         pin: el.gasPinInput.value.trim(),
         rememberPin: el.gasRememberPinInput.checked,
         senderName: el.gasSenderNameInput.value.trim(),
-        fromAlias: el.gasFromAliasInput.value.trim(),
+        fromAlias: nextAlias,
       };
       saveGasConfig();
+      updatePreviewAndPersist();
       toast('Zapisano ustawienia w przeglądarce.');
       closeModal('settingsModal');
     });
 
     el.testGasBtn.addEventListener('click', async () => {
-      gasConfig = {
-        pin: el.gasPinInput.value.trim(),
-        rememberPin: el.gasRememberPinInput.checked,
-        senderName: el.gasSenderNameInput.value.trim(),
-        fromAlias: el.gasFromAliasInput.value.trim(),
-      };
-      saveGasConfig();
+      const candidatePin = el.gasPinInput.value.trim();
+      const candidateRemember = el.gasRememberPinInput.checked;
+      const candidateSenderName = el.gasSenderNameInput.value.trim();
+      const candidateAlias = el.gasFromAliasInput.value.trim();
+
+      el.testGasBtn.disabled = true;
       setStatus(el.gasTestResult, 'info', 'Łączenie z /api/gas...');
       try {
-        const res = await callGas({ action: 'getSignature', fromAlias: gasConfig.fromAlias });
+        const res = await callGas({ action: 'getSignature', fromAlias: candidateAlias }, candidatePin);
+        gasConfig = {
+          pin: candidatePin,
+          rememberPin: candidateRemember,
+          senderName: candidateSenderName,
+          fromAlias: candidateAlias,
+        };
+        saveGasConfig();
         cachedSignatureHtml = res.signature || '';
         const aliasInfo = res.email ? `Zalogowano jako: ${res.email}. ` : '';
         const sigInfo = cachedSignatureHtml
@@ -1586,6 +1872,8 @@
         updatePreviewAndPersist();
       } catch (err) {
         setStatus(el.gasTestResult, 'error', err.message);
+      } finally {
+        el.testGasBtn.disabled = false;
       }
     });
 
@@ -1594,7 +1882,13 @@
       el.sendSubjectInput.value = docState.subject || '';
       el.sendNameInput.value = gasConfig.senderName || '';
       el.sendStatusBox.className = 'status-box hidden';
-      if (!el.sendScheduleInput.value) applySchedulePreset('1h');
+
+      const currentSchedule = el.sendScheduleInput.value;
+      const existingDate = currentSchedule ? new Date(currentSchedule) : null;
+      if (!existingDate || Number.isNaN(existingDate.getTime()) || existingDate.getTime() < Date.now() + 60 * 1000) {
+        applySchedulePreset('1h');
+      }
+
       switchSendTab('compose');
       syncSendActionUI();
       openModal('sendModal');
@@ -1612,24 +1906,43 @@
     });
 
     el.executeSendBtn.addEventListener('click', async () => {
-      const to = el.sendToInput.value.trim();
+      const toCheck = validateRecipients(el.sendToInput.value, 'Do');
+      if (!toCheck.value) {
+        return setStatus(el.sendStatusBox, 'error', toCheck.error || 'Podaj adres odbiorcy.');
+      }
+      const ccCheck = validateRecipients(el.sendCcInput.value, 'DW / CC');
+      if (ccCheck.error) return setStatus(el.sendStatusBox, 'error', ccCheck.error);
+      const bccCheck = validateRecipients(el.sendBccInput.value, 'UDW / BCC');
+      if (bccCheck.error) return setStatus(el.sendStatusBox, 'error', bccCheck.error);
+      const replyToCheck = validateRecipients(el.sendReplyToInput.value, 'Reply-To');
+      if (replyToCheck.error) return setStatus(el.sendStatusBox, 'error', replyToCheck.error);
+
       const subject = el.sendSubjectInput.value.trim();
-      if (!to) return setStatus(el.sendStatusBox, 'error', 'Podaj adres odbiorcy.');
       if (!subject) return setStatus(el.sendStatusBox, 'error', 'Podaj temat wiadomości.');
 
-      const action = document.querySelector('input[name="sendAction"]:checked').value;
+      const action = document.querySelector('input[name="sendAction"]:checked')?.value || 'draft';
+      const browserTz = (() => {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Warsaw';
+        } catch (_) {
+          return 'Europe/Warsaw';
+        }
+      })();
+
       const payload = {
         action,
-        to,
-        cc: el.sendCcInput.value.trim(),
-        bcc: el.sendBccInput.value.trim(),
-        replyTo: el.sendReplyToInput.value.trim(),
+        to: toCheck.value,
+        cc: ccCheck.value,
+        bcc: bccCheck.value,
+        replyTo: replyToCheck.value,
         senderName: el.sendNameInput.value.trim(),
         fromAlias: gasConfig.fromAlias || '',
         subject,
         htmlBody: renderEmailHtml(docState),
         plainText: renderPlainText(docState),
         includeSignature: el.sendIncludeSigInput.checked,
+        maxWidth: docState.theme?.maxWidth || 600,
+        timeZone: browserTz,
       };
 
       if (action === 'schedule') {
