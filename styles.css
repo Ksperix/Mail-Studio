@@ -1275,3 +1275,265 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* Ukryta na desktopie */
+.mobile-nav {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  html,
+  body {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* Kompaktowy nagłówek w 2 wierszach */
+  .topbar {
+    flex-wrap: wrap;
+    height: auto !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    align-items: center;
+  }
+
+  .brand {
+    flex: 0 0 auto;
+  }
+
+  .brand h1 {
+    font-size: 16px !important;
+    margin: 0;
+  }
+
+  .topbar-group.actions {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+    padding-bottom: 2px;
+  }
+
+  .topbar-group.actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topbar-group.actions .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+
+  .template-bar {
+    order: 3;
+    flex: 1 1 100%;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .template-bar .select-sm {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .template-bar .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 7px 10px;
+  }
+
+  /* Jednopanelowy workspace przełączany dolnym paskiem */
+  .workspace {
+    display: block !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+
+  .workspace[data-mobile-view="preview"] .panel-left,
+  .workspace[data-mobile-view="preview"] .panel-right,
+  .workspace[data-mobile-view="blocks"] .preview-area,
+  .workspace[data-mobile-view="blocks"] .panel-right,
+  .workspace[data-mobile-view="inspector"] .panel-left,
+  .workspace[data-mobile-view="inspector"] .preview-area {
+    display: none !important;
+  }
+
+  .workspace[data-mobile-view="preview"] .preview-area,
+  .workspace[data-mobile-view="blocks"] .panel-left,
+  .workspace[data-mobile-view="inspector"] .panel-right {
+    display: flex !important;
+    flex-direction: column;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    border: 0 !important;
+  }
+
+  .block-list,
+  .inspector-body,
+  .preview-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .preview-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px !important;
+  }
+
+  .preview-stage {
+    padding: 10px !important;
+  }
+
+  .preview-shell,
+  .preview-shell.desktop,
+  .preview-shell.mobile {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    min-height: 55dvh;
+  }
+
+  #previewFrame {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* Przyciski usuwania/przesuwania widoczne bez hover */
+  .block-actions {
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  .mini-btn {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  /* Brak auto-zoomu na iOS przy kliknięciu w pole */
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  input[type="datetime-local"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .field-row-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .field-row-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* Popover „Dodaj blok” jako dolna karta */
+  .add-block-popover {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    width: auto !important;
+    max-height: 62dvh !important;
+    overflow-y: auto !important;
+    z-index: 60 !important;
+  }
+
+  /* Modale jako bottom sheet */
+  .modal-backdrop {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  .modal-backdrop > * {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh !important;
+    border-radius: 18px 18px 0 0 !important;
+    overflow-y: auto !important;
+    padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Dolny pasek nawigacji (PWA) */
+  .mobile-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: calc(62px + env(safe-area-inset-bottom));
+    padding: 6px 8px env(safe-area-inset-bottom);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .mobile-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #64748b;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-nav-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .mobile-nav-btn.active {
+    color: #2563eb;
+    background: rgba(37, 99, 235, 0.08);
+  }
+
+  #toastContainer {
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    left: 12px !important;
+    right: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .field-row,
+  .field-row-3 {
+    grid-template-columns: 1fr !important;
+  }
+}
