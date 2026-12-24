@@ -100,7 +100,7 @@
     </aside>
   </main>
 
-  <!-- Modal: Konfiguracja GAS -->
+  <!-- Modal: Konfiguracja GAS (proxy Vercel) -->
   <div id="settingsModal" class="modal-backdrop hidden">
     <div class="modal">
       <div class="modal-header">
@@ -109,15 +109,15 @@
       </div>
       <div class="modal-body">
         <p class="hint">
-          Adres Web App i token zapisywane są wyłącznie lokalnie w <code>localStorage</code> Twojej przeglądarki — nigdy nie trafiają do repozytorium GitHub.
+          URL i token GAS są ukryte w zmiennych środowiskowych Vercela (<code>/api/gas</code>). Tutaj wpisujesz wyłącznie swoje hasło dostępu (<code>APP_ACCESS_PIN</code>).
         </p>
         <label class="field">
-          <span>URL aplikacji internetowej GAS (/exec)</span>
-          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <span>Hasło dostępu (APP_ACCESS_PIN)</span>
+          <input id="gasPinInput" type="password" placeholder="Wpisz hasło ustawione na Vercelu" autocomplete="current-password" />
         </label>
-        <label class="field">
-          <span>Tajny token (MAIL_STUDIO_TOKEN)</span>
-          <input id="gasTokenInput" type="password" placeholder="Wpisz token ustawiony we Właściwościach skryptu" />
+        <label class="inline-check">
+          <input type="checkbox" id="gasRememberPinInput" />
+          <span>Zapamiętaj hasło w tej przeglądarce (localStorage)</span>
         </label>
         <label class="field">
           <span>Domyślna nazwa nadawcy</span>
