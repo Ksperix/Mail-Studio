@@ -2,9 +2,17 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Mail Studio" />
   <title>Mail Studio</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -18,44 +26,44 @@
 
     <div class="template-bar">
       <select id="templateSelect" class="select-sm" title="Wybierz szablon"></select>
-      <button id="newFromTemplateBtn" class="btn btn-ghost" title="Załaduj wybrany szablon">
+      <button id="newFromTemplateBtn" type="button" class="btn btn-ghost" title="Załaduj wybrany szablon">
         <i data-lucide="folder-open"></i>
         <span>Załaduj</span>
       </button>
-      <button id="openTemplatesBtn" class="btn btn-secondary" title="Zapisz bieżący projekt jako własny szablon lub zarządzaj nimi">
+      <button id="openTemplatesBtn" type="button" class="btn btn-secondary" title="Zapisz bieżący projekt jako własny szablon lub zarządzaj nimi">
         <i data-lucide="bookmark-plus"></i>
         <span>Szablony</span>
       </button>
     </div>
 
     <div class="topbar-group actions">
-      <button id="showHtmlBtn" class="btn btn-ghost" title="Podgląd wygenerowanego kodu HTML">
+      <button id="showHtmlBtn" type="button" class="btn btn-ghost" title="Podgląd wygenerowanego kodu HTML">
         <i data-lucide="code-2"></i>
         <span>Kod</span>
       </button>
-      <button id="copyVisualBtn" class="btn btn-ghost" title="Kopiuj do bezpośredniego wklejenia w Gmailu">
+      <button id="copyVisualBtn" type="button" class="btn btn-ghost" title="Kopiuj do bezpośredniego wklejenia w Gmailu">
         <i data-lucide="clipboard-copy"></i>
         <span>Kopiuj widok</span>
       </button>
-      <button id="copyHtmlBtn" class="btn btn-secondary" title="Kopiuj kod HTML">
+      <button id="copyHtmlBtn" type="button" class="btn btn-secondary" title="Kopiuj kod HTML">
         <i data-lucide="copy"></i>
         <span>HTML</span>
       </button>
-      <button id="downloadHtmlBtn" class="btn btn-ghost btn-icon-only" title="Pobierz jako plik .html">
+      <button id="downloadHtmlBtn" type="button" class="btn btn-ghost btn-icon-only" title="Pobierz jako plik .html">
         <i data-lucide="download"></i>
       </button>
-      <button id="openSettingsBtn" class="btn btn-ghost">
+      <button id="openSettingsBtn" type="button" class="btn btn-ghost">
         <span id="gasStatusDot" class="status-dot"></span>
         <span>GAS</span>
       </button>
-      <button id="openSendModalBtn" class="btn btn-primary">
+      <button id="openSendModalBtn" type="button" class="btn btn-primary">
         <i data-lucide="send"></i>
         <span>Wyślij</span>
       </button>
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" data-mobile-view="preview">
     <!-- Lewy panel: bloki -->
     <aside class="panel panel-left">
       <div class="panel-header">
@@ -74,7 +82,7 @@
       </div>
 
       <div class="panel-footer-actions">
-        <button id="exportJsonBtn" class="btn btn-ghost btn-sm">
+        <button id="exportJsonBtn" type="button" class="btn btn-ghost btn-sm">
           <i data-lucide="download"></i>
           <span>Eksport JSON</span>
         </button>
@@ -94,11 +102,11 @@
           <span>Pokaż z podpisem Gmail</span>
         </label>
         <div class="segmented">
-          <button id="previewDesktopBtn" class="seg-btn active" title="Podgląd desktop">
+          <button id="previewDesktopBtn" type="button" class="seg-btn active" title="Podgląd desktop">
             <i data-lucide="monitor"></i>
             <span>Desktop</span>
           </button>
-          <button id="previewMobileBtn" class="seg-btn" title="Podgląd mobile">
+          <button id="previewMobileBtn" type="button" class="seg-btn" title="Podgląd mobile">
             <i data-lucide="smartphone"></i>
             <span>Mobile</span>
           </button>
@@ -115,11 +123,11 @@
     <!-- Prawy panel: edytor -->
     <aside class="panel panel-right">
       <div class="tabs">
-        <button id="tabBlockBtn" class="tab active">
+        <button id="tabBlockBtn" type="button" class="tab active">
           <i data-lucide="sliders-horizontal"></i>
           <span>Wybrany blok</span>
         </button>
-        <button id="tabGlobalBtn" class="tab">
+        <button id="tabGlobalBtn" type="button" class="tab">
           <i data-lucide="palette"></i>
           <span>Styl globalny</span>
         </button>
@@ -128,12 +136,28 @@
     </aside>
   </main>
 
+  <!-- Nawigacja mobilna (ukryta na desktopie) -->
+  <nav class="mobile-nav" aria-label="Widoki edytora">
+    <button type="button" class="mobile-nav-btn active" data-mobile-tab="preview">
+      <i data-lucide="eye"></i>
+      <span>Podgląd</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="blocks">
+      <i data-lucide="layers"></i>
+      <span>Bloki</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="inspector">
+      <i data-lucide="sliders-horizontal"></i>
+      <span>Edytuj</span>
+    </button>
+  </nav>
+
   <!-- Modal: Własne szablony -->
   <div id="templatesModal" class="modal-backdrop hidden">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="templatesModalTitle">
       <div class="modal-header">
-        <h3>Moje szablony</h3>
-        <button class="icon-btn" data-close-modal="templatesModal" title="Zamknij">
+        <h3 id="templatesModalTitle">Moje szablony</h3>
+        <button type="button" class="icon-btn" data-close-modal="templatesModal" title="Zamknij">
           <i data-lucide="x"></i>
         </button>
       </div>
@@ -143,7 +167,7 @@
         </p>
         <div class="save-template-row">
           <input id="newTemplateNameInput" type="text" placeholder="Nazwa nowego szablonu (np. Newsletter szkolny)..." />
-          <button id="saveNewTemplateBtn" class="btn btn-primary">
+          <button id="saveNewTemplateBtn" type="button" class="btn btn-primary">
             <i data-lucide="plus"></i>
             <span>Zapisz</span>
           </button>
@@ -152,7 +176,7 @@
       </div>
       <div class="modal-footer modal-footer-between">
         <div class="modal-footer-left">
-          <button id="exportTemplatesBtn" class="btn btn-ghost btn-sm">
+          <button id="exportTemplatesBtn" type="button" class="btn btn-ghost btn-sm">
             <i data-lucide="download"></i>
             <span>Eksportuj szablony</span>
           </button>
@@ -162,17 +186,17 @@
             <input type="file" id="importTemplatesInput" accept=".json,application/json" hidden />
           </label>
         </div>
-        <button class="btn btn-ghost" data-close-modal="templatesModal">Zamknij</button>
+        <button type="button" class="btn btn-ghost" data-close-modal="templatesModal">Zamknij</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Konfiguracja GAS -->
   <div id="settingsModal" class="modal-backdrop hidden">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="modal-header">
-        <h3>Połączenie z Google Apps Script</h3>
-        <button class="icon-btn" data-close-modal="settingsModal" title="Zamknij">
+        <h3 id="settingsModalTitle">Połączenie z Google Apps Script</h3>
+        <button type="button" class="icon-btn" data-close-modal="settingsModal" title="Zamknij">
           <i data-lucide="x"></i>
         </button>
       </div>
@@ -182,7 +206,7 @@
         </p>
         <label class="field">
           <span>Hasło dostępu (APP_ACCESS_PIN)</span>
-          <input id="gasPinInput" type="password" placeholder="Wpisz hasło ustawione na Vercelu" autocomplete="current-password" />
+          <input id="gasPinInput" type="password" placeholder="Wpisz hasło ustawione na Vercelu" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" />
         </label>
         <label class="inline-check">
           <input type="checkbox" id="gasRememberPinInput" />
@@ -194,32 +218,32 @@
         </label>
         <label class="field">
           <span>Alias nadawcy (opcjonalnie, zweryfikowany w Gmailu)</span>
-          <input id="gasFromAliasInput" type="email" placeholder="np. hello@ksperix.dev (puste = domyślny)" />
+          <input id="gasFromAliasInput" type="email" placeholder="np. hello@ksperix.dev (puste = domyślny)" autocapitalize="off" autocorrect="off" spellcheck="false" />
         </label>
         <div id="gasTestResult" class="status-box hidden"></div>
       </div>
       <div class="modal-footer">
-        <button id="testGasBtn" class="btn btn-secondary">Testuj i pobierz podpis</button>
-        <button id="saveGasBtn" class="btn btn-primary">Zapisz ustawienia</button>
+        <button id="testGasBtn" type="button" class="btn btn-secondary">Testuj i pobierz podpis</button>
+        <button id="saveGasBtn" type="button" class="btn btn-primary">Zapisz ustawienia</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Wysyłka / Szkic / Planowanie -->
   <div id="sendModal" class="modal-backdrop hidden">
-    <div class="modal modal-medium">
+    <div class="modal modal-medium" role="dialog" aria-modal="true" aria-labelledby="sendModalTitle">
       <div class="modal-header">
-        <h3>Wysyłka i planowanie</h3>
-        <button class="icon-btn" data-close-modal="sendModal" title="Zamknij">
+        <h3 id="sendModalTitle">Wysyłka i planowanie</h3>
+        <button type="button" class="icon-btn" data-close-modal="sendModal" title="Zamknij">
           <i data-lucide="x"></i>
         </button>
       </div>
       <div class="modal-tabs">
-        <button id="sendTabComposeBtn" class="modal-tab active">
+        <button id="sendTabComposeBtn" type="button" class="modal-tab active">
           <i data-lucide="send"></i>
           <span>Wyślij / Zaplanuj</span>
         </button>
-        <button id="sendTabQueueBtn" class="modal-tab">
+        <button id="sendTabQueueBtn" type="button" class="modal-tab">
           <i data-lucide="clock"></i>
           <span>Zaplanowane</span>
         </button>
@@ -228,7 +252,7 @@
       <div id="sendComposePane" class="modal-body">
         <label class="field">
           <span>Odbiorca (Do) — po przecinku, średniku lub w nowej linii</span>
-          <textarea id="sendToInput" rows="2" placeholder="jan@example.com, anna@example.com"></textarea>
+          <textarea id="sendToInput" rows="2" placeholder="jan@example.com, anna@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
         </label>
         <div id="recipientSummary" class="recipient-summary hidden"></div>
 
@@ -262,11 +286,11 @@
         <div id="ccBccRow" class="field-row">
           <label class="field">
             <span>DW / CC (opcjonalnie)</span>
-            <input id="sendCcInput" type="text" />
+            <input id="sendCcInput" type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" />
           </label>
           <label class="field">
             <span>UDW / BCC (opcjonalnie)</span>
-            <input id="sendBccInput" type="text" />
+            <input id="sendBccInput" type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" />
           </label>
         </div>
         <p id="ccBccNotice" class="hint hidden">
@@ -280,7 +304,7 @@
           </label>
           <label class="field">
             <span>Odpowiedz do (Reply-To)</span>
-            <input id="sendReplyToInput" type="email" placeholder="hello@ksperix.dev" />
+            <input id="sendReplyToInput" type="email" placeholder="hello@ksperix.dev" autocapitalize="off" autocorrect="off" spellcheck="false" />
           </label>
         </div>
         <label class="field">
@@ -338,7 +362,7 @@
       <div id="sendQueuePane" class="modal-body hidden">
         <div class="queue-header">
           <span class="hint">Lista wiadomości czekających na wysyłkę w Google Apps Script:</span>
-          <button id="refreshQueueBtn" class="btn btn-ghost btn-sm">
+          <button id="refreshQueueBtn" type="button" class="btn btn-ghost btn-sm">
             <i data-lucide="refresh-cw"></i>
             <span>Odśwież</span>
           </button>
@@ -348,18 +372,18 @@
       </div>
 
       <div id="sendModalFooter" class="modal-footer">
-        <button class="btn btn-ghost" data-close-modal="sendModal">Anuluj</button>
-        <button id="executeSendBtn" class="btn btn-primary">Wykonaj</button>
+        <button type="button" class="btn btn-ghost" data-close-modal="sendModal">Anuluj</button>
+        <button id="executeSendBtn" type="button" class="btn btn-primary">Wykonaj</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Podgląd surowego kodu HTML -->
   <div id="htmlModal" class="modal-backdrop hidden">
-    <div class="modal modal-wide">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="htmlModalTitle">
       <div class="modal-header">
-        <h3>Wygenerowany kod HTML (inline CSS / tabele)</h3>
-        <button class="icon-btn" data-close-modal="htmlModal" title="Zamknij">
+        <h3 id="htmlModalTitle">Wygenerowany kod HTML (inline CSS / tabele)</h3>
+        <button type="button" class="icon-btn" data-close-modal="htmlModal" title="Zamknij">
           <i data-lucide="x"></i>
         </button>
       </div>
@@ -367,8 +391,8 @@
         <textarea id="htmlOutputArea" class="code-area" readonly></textarea>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-ghost" data-close-modal="htmlModal">Zamknij</button>
-        <button id="copyModalHtmlBtn" class="btn btn-primary">
+        <button type="button" class="btn btn-ghost" data-close-modal="htmlModal">Zamknij</button>
+        <button id="copyModalHtmlBtn" type="button" class="btn btn-primary">
           <i data-lucide="copy"></i>
           <span>Kopiuj cały HTML</span>
         </button>
@@ -382,5 +406,47 @@
   <script src="templates.js"></script>
   <script src="blocks.js"></script>
   <script src="app.js"></script>
+  <script>
+    (() => {
+      const workspace = document.querySelector('.workspace');
+      const navButtons = [...document.querySelectorAll('.mobile-nav-btn')];
+      const mq = window.matchMedia('(max-width: 900px)');
+
+      function setMobileView(view) {
+        if (!workspace) return;
+        workspace.dataset.mobileView = view;
+        navButtons.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mobileTab === view);
+        });
+      }
+
+      navButtons.forEach((btn) => {
+        btn.addEventListener('click', () => setMobileView(btn.dataset.mobileTab));
+      });
+
+      document.getElementById('blockList')?.addEventListener('click', (e) => {
+        if (!mq.matches || e.target.closest('.mini-btn')) return;
+        if (e.target.closest('.block-item')) setMobileView('inspector');
+      });
+
+      document.getElementById('addBlockPopover')?.addEventListener('click', (e) => {
+        if (!mq.matches) return;
+        if (e.target.closest('.picker-item')) setMobileView('inspector');
+      });
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+
+      if (
+        'serviceWorker' in navigator &&
+        (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      ) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
