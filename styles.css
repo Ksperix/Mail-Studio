@@ -1298,7 +1298,7 @@ textarea {
     padding-right: env(safe-area-inset-right);
   }
 
-  /* Kompaktowy nagłówek w 2 wierszach */
+  /* Nagłówek mobilny: wyśrodkowany tytuł, akcje, szablony */
   .topbar {
     flex-wrap: wrap;
     height: auto !important;
@@ -1308,18 +1308,26 @@ textarea {
   }
 
   .brand {
-    flex: 0 0 auto;
+    order: 1;
+    flex: 1 1 100%;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 0 0;
   }
 
   .brand h1 {
-    font-size: 16px !important;
+    font-size: 21px !important;
+    line-height: 1.2;
+    letter-spacing: -0.4px;
     margin: 0;
   }
 
   .topbar-group.actions {
-    flex: 1 1 auto;
+    order: 2;
+    flex: 1 1 100%;
     min-width: 0;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    justify-content: safe center;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1365,7 +1373,7 @@ textarea {
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
 
   .workspace[data-mobile-view="preview"] .panel-left,
@@ -1457,7 +1465,7 @@ textarea {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
     top: auto !important;
     width: auto !important;
     max-height: 62dvh !important;
@@ -1487,10 +1495,14 @@ textarea {
     right: 0;
     bottom: 0;
     z-index: 50;
+    box-sizing: border-box;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    height: calc(62px + env(safe-area-inset-bottom));
-    padding: 6px 8px env(safe-area-inset-bottom);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 4px;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
     background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
@@ -1498,11 +1510,18 @@ textarea {
   }
 
   .mobile-nav-btn {
+    box-sizing: border-box;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 6px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     border: 0;
     border-radius: 12px;
     background: transparent;
@@ -1510,13 +1529,23 @@ textarea {
     font: inherit;
     font-size: 11px;
     font-weight: 600;
+    line-height: 1.1;
+    text-align: center;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
 
-  .mobile-nav-btn svg {
+  .mobile-nav-btn svg,
+  .mobile-nav-btn svg.lucide {
+    display: block;
     width: 19px;
     height: 19px;
+    flex-shrink: 0;
+  }
+
+  .mobile-nav-btn span {
+    display: block;
+    line-height: 1.1;
   }
 
   .mobile-nav-btn.active {
@@ -1525,7 +1554,7 @@ textarea {
   }
 
   #toastContainer {
-    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
     left: 12px !important;
     right: 12px !important;
   }
