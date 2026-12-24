@@ -13,21 +13,6 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge" aria-hidden="true">
-        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="logo-g" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#172554" />
-              <stop offset="55%" stop-color="#2563EB" />
-              <stop offset="100%" stop-color="#4F46E5" />
-            </linearGradient>
-          </defs>
-          <rect width="64" height="64" rx="16" fill="url(#logo-g)" />
-          <rect x="13" y="19" width="38" height="27" rx="6" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" stroke-width="2.5" />
-          <path d="M15.5 22L32 34.5L48.5 22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="M49 11L50.6 15.4L55 17L50.6 18.6L49 23L47.4 18.6L43 17L47.4 15.4L49 11Z" fill="#FDE047" />
-        </svg>
-      </div>
       <h1>Mail Studio</h1>
     </div>
 
@@ -104,25 +89,19 @@
     <!-- Środkowy panel: podgląd -->
     <section class="preview-area">
       <div class="preview-toolbar">
-        <div class="preview-meta">
-          <input id="metaSubject" type="text" placeholder="Temat wiadomości (obsługuje emotki)..." />
-          <input id="metaPreheader" type="text" placeholder="Preheader (podgląd na liście w Gmailu)..." />
-        </div>
-        <div class="preview-controls">
-          <label class="inline-check" title="Wymaga pobrania podpisu w oknie GAS">
-            <input type="checkbox" id="toggleSignaturePreview" />
-            <span>Podpis Gmail</span>
-          </label>
-          <div class="segmented">
-            <button id="previewDesktopBtn" class="seg-btn active" title="Podgląd desktop">
-              <i data-lucide="monitor"></i>
-              <span>Desktop</span>
-            </button>
-            <button id="previewMobileBtn" class="seg-btn" title="Podgląd mobile">
-              <i data-lucide="smartphone"></i>
-              <span>Mobile</span>
-            </button>
-          </div>
+        <label class="inline-check" title="Wymaga pobrania podpisu w oknie GAS">
+          <input type="checkbox" id="toggleSignaturePreview" />
+          <span>Pokaż z podpisem Gmail</span>
+        </label>
+        <div class="segmented">
+          <button id="previewDesktopBtn" class="seg-btn active" title="Podgląd desktop">
+            <i data-lucide="monitor"></i>
+            <span>Desktop</span>
+          </button>
+          <button id="previewMobileBtn" class="seg-btn" title="Podgląd mobile">
+            <i data-lucide="smartphone"></i>
+            <span>Mobile</span>
+          </button>
         </div>
       </div>
 
@@ -248,10 +227,39 @@
 
       <div id="sendComposePane" class="modal-body">
         <label class="field">
-          <span>Odbiorca (Do) — możesz podać kilka po przecinku</span>
-          <input id="sendToInput" type="text" placeholder="odbiorca@example.com" />
+          <span>Odbiorca (Do) — po przecinku, średniku lub w nowej linii</span>
+          <textarea id="sendToInput" rows="2" placeholder="jan@example.com, anna@example.com"></textarea>
         </label>
-        <div class="field-row">
+        <div id="recipientSummary" class="recipient-summary hidden"></div>
+
+        <div id="sendModeWrap" class="send-mode-wrap hidden">
+          <span class="mini-label">Tryb dla wielu odbiorców</span>
+          <div class="radio-group radio-group-3">
+            <label class="radio-card">
+              <input type="radio" name="sendMode" id="sendModeSeparate" value="separate" checked />
+              <div>
+                <strong>Każdy osobno</strong>
+                <span>Prywatnie — nikt nie widzi innych</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="sendMode" id="sendModeBcc" value="bcc" />
+              <div>
+                <strong>Ukryta kopia</strong>
+                <span>1 mail, adresy w UDW</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="sendMode" id="sendModeSingle" value="single" />
+              <div>
+                <strong>Wspólny mail</strong>
+                <span>Wszyscy widzą się w „Do”</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="ccBccRow" class="field-row">
           <label class="field">
             <span>DW / CC (opcjonalnie)</span>
             <input id="sendCcInput" type="text" />
@@ -261,6 +269,10 @@
             <input id="sendBccInput" type="text" />
           </label>
         </div>
+        <p id="ccBccNotice" class="hint hidden">
+          W trybie „Każdy osobno” pola DW i UDW są pomijane, aby nie wysyłać kopii wielokrotnie.
+        </p>
+
         <div class="field-row">
           <label class="field">
             <span>Nazwa nadawcy</span>
@@ -272,8 +284,8 @@
           </label>
         </div>
         <label class="field">
-          <span>Temat wiadomości</span>
-          <input id="sendSubjectInput" type="text" />
+          <span>Temat wiadomości (obsługuje emotki)</span>
+          <input id="sendSubjectInput" type="text" placeholder="Wpisz temat wiadomości..." />
         </label>
         <label class="inline-check">
           <input type="checkbox" id="sendIncludeSigInput" checked />
@@ -316,7 +328,7 @@
             <button type="button" class="btn btn-ghost btn-sm" data-preset="nextmon9">Pon. 09:00</button>
           </div>
           <p class="hint">
-            Wiadomość trafi do kolejki na Google Drive (<code>MailStudioQueue</code>). Trigger GAS sprawdza kolejkę co 5 minut i wysyła ją automatycznie.
+            Wiadomość trafi do kolejki na Google Drive (<code>MailStudioQueue</code>). Trigger GAS sprawdza kolejkę co 5 minut i wysyła automatycznie.
           </p>
         </div>
 
