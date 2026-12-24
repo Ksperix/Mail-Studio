@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mail Studio — Wizualny Edytor HTML</title>
+  <title>Mail Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -12,36 +13,65 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge">M</div>
-      <div>
-        <h1>Mail Studio</h1>
-        <span class="subtitle">Wizualny edytor HTML + Gmail API</span>
+      <div class="brand-badge" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="logo-g" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#172554" />
+              <stop offset="55%" stop-color="#2563EB" />
+              <stop offset="100%" stop-color="#4F46E5" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="16" fill="url(#logo-g)" />
+          <rect x="13" y="19" width="38" height="27" rx="6" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" stroke-width="2.5" />
+          <path d="M15.5 22L32 34.5L48.5 22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M49 11L50.6 15.4L55 17L50.6 18.6L49 23L47.4 18.6L43 17L47.4 15.4L49 11Z" fill="#FDE047" />
+        </svg>
       </div>
+      <h1>Mail Studio</h1>
     </div>
 
-    <div class="topbar-group">
-      <select id="templateSelect" class="select-sm" title="Wybierz szablon">
-        <option value="angel_update">Wzór: Aktualizacja / Karta</option>
-        <option value="holiday_plan">Wzór: Plan / Newsletter</option>
-        <option value="minimal">Wzór: Minimalistyczny</option>
-      </select>
-      <button id="newFromTemplateBtn" class="btn btn-ghost">Załaduj wzór</button>
+    <div class="template-bar">
+      <select id="templateSelect" class="select-sm" title="Wybierz szablon"></select>
+      <button id="newFromTemplateBtn" class="btn btn-ghost" title="Załaduj wybrany szablon">
+        <i data-lucide="folder-open"></i>
+        <span>Załaduj</span>
+      </button>
+      <button id="openTemplatesBtn" class="btn btn-secondary" title="Zapisz bieżący projekt jako własny szablon lub zarządzaj nimi">
+        <i data-lucide="bookmark-plus"></i>
+        <span>Szablony</span>
+      </button>
     </div>
 
     <div class="topbar-group actions">
-      <button id="showHtmlBtn" class="btn btn-ghost">Podgląd kodu</button>
-      <button id="copyVisualBtn" class="btn btn-ghost" title="Kopiuj do bezpośredniego wklejenia w Gmailu">Kopiuj wizualnie</button>
-      <button id="copyHtmlBtn" class="btn btn-secondary">Kopiuj HTML</button>
-      <button id="downloadHtmlBtn" class="btn btn-ghost">.html</button>
-      <button id="openSettingsBtn" class="btn btn-ghost">
-        <span id="gasStatusDot" class="status-dot"></span>GAS
+      <button id="showHtmlBtn" class="btn btn-ghost" title="Podgląd wygenerowanego kodu HTML">
+        <i data-lucide="code-2"></i>
+        <span>Kod</span>
       </button>
-      <button id="openSendModalBtn" class="btn btn-primary">Wyślij / Szkic</button>
+      <button id="copyVisualBtn" class="btn btn-ghost" title="Kopiuj do bezpośredniego wklejenia w Gmailu">
+        <i data-lucide="clipboard-copy"></i>
+        <span>Kopiuj widok</span>
+      </button>
+      <button id="copyHtmlBtn" class="btn btn-secondary" title="Kopiuj kod HTML">
+        <i data-lucide="copy"></i>
+        <span>HTML</span>
+      </button>
+      <button id="downloadHtmlBtn" class="btn btn-ghost btn-icon-only" title="Pobierz jako plik .html">
+        <i data-lucide="download"></i>
+      </button>
+      <button id="openSettingsBtn" class="btn btn-ghost">
+        <span id="gasStatusDot" class="status-dot"></span>
+        <span>GAS</span>
+      </button>
+      <button id="openSendModalBtn" class="btn btn-primary">
+        <i data-lucide="send"></i>
+        <span>Wyślij</span>
+      </button>
     </div>
   </header>
 
   <main class="workspace">
-    <!-- Lewy panel: lista bloków -->
+    <!-- Lewy panel: bloki -->
     <aside class="panel panel-left">
       <div class="panel-header">
         <h2>Bloki wiadomości</h2>
@@ -50,35 +80,48 @@
 
       <div id="blockList" class="block-list"></div>
 
-      <div class="add-block-bar">
-        <select id="addBlockSelect" class="select-sm"></select>
-        <button id="addBlockBtn" class="btn btn-secondary">+ Dodaj</button>
+      <div class="add-block-wrap">
+        <button id="addBlockTrigger" type="button" class="btn btn-secondary btn-block">
+          <i data-lucide="plus"></i>
+          <span>Dodaj blok</span>
+        </button>
+        <div id="addBlockPopover" class="add-block-popover hidden"></div>
       </div>
 
       <div class="panel-footer-actions">
-        <button id="exportJsonBtn" class="btn btn-ghost btn-sm">Eksport JSON</button>
+        <button id="exportJsonBtn" class="btn btn-ghost btn-sm">
+          <i data-lucide="download"></i>
+          <span>Eksport JSON</span>
+        </button>
         <label class="btn btn-ghost btn-sm file-label">
-          Import JSON
+          <i data-lucide="upload"></i>
+          <span>Import JSON</span>
           <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
         </label>
       </div>
     </aside>
 
-    <!-- Środkowy panel: podgląd na żywo -->
+    <!-- Środkowy panel: podgląd -->
     <section class="preview-area">
       <div class="preview-toolbar">
         <div class="preview-meta">
-          <input id="metaSubject" type="text" placeholder="Temat wiadomości..." />
-          <input id="metaPreheader" type="text" placeholder="Preheader (podgląd tekstu na liście w Gmailu)..." />
+          <input id="metaSubject" type="text" placeholder="Temat wiadomości (obsługuje emotki)..." />
+          <input id="metaPreheader" type="text" placeholder="Preheader (podgląd na liście w Gmailu)..." />
         </div>
         <div class="preview-controls">
-          <label class="inline-check" title="Wymaga pobrania podpisu w ustawieniach GAS">
+          <label class="inline-check" title="Wymaga pobrania podpisu w oknie GAS">
             <input type="checkbox" id="toggleSignaturePreview" />
-            <span>Pokaż z podpisem Gmail</span>
+            <span>Podpis Gmail</span>
           </label>
           <div class="segmented">
-            <button id="previewDesktopBtn" class="seg-btn active">Desktop</button>
-            <button id="previewMobileBtn" class="seg-btn">Mobile</button>
+            <button id="previewDesktopBtn" class="seg-btn active" title="Podgląd desktop">
+              <i data-lucide="monitor"></i>
+              <span>Desktop</span>
+            </button>
+            <button id="previewMobileBtn" class="seg-btn" title="Podgląd mobile">
+              <i data-lucide="smartphone"></i>
+              <span>Mobile</span>
+            </button>
           </div>
         </div>
       </div>
@@ -90,22 +133,69 @@
       </div>
     </section>
 
-    <!-- Prawy panel: inspektor bloku i stylu globalnego -->
+    <!-- Prawy panel: edytor -->
     <aside class="panel panel-right">
       <div class="tabs">
-        <button id="tabBlockBtn" class="tab active">Wybrany blok</button>
-        <button id="tabGlobalBtn" class="tab">Styl globalny</button>
+        <button id="tabBlockBtn" class="tab active">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>Wybrany blok</span>
+        </button>
+        <button id="tabGlobalBtn" class="tab">
+          <i data-lucide="palette"></i>
+          <span>Styl globalny</span>
+        </button>
       </div>
       <div id="inspectorBody" class="inspector-body"></div>
     </aside>
   </main>
 
-  <!-- Modal: Konfiguracja GAS (proxy Vercel) -->
+  <!-- Modal: Własne szablony -->
+  <div id="templatesModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Moje szablony</h3>
+        <button class="icon-btn" data-close-modal="templatesModal" title="Zamknij">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">
+          Zapisz obecny układ, kolory i bloki jako własny szablon wielokrotnego użytku. Szablony zapisują się w pamięci tej przeglądarki (możesz je też wyeksportować do pliku JSON).
+        </p>
+        <div class="save-template-row">
+          <input id="newTemplateNameInput" type="text" placeholder="Nazwa nowego szablonu (np. Newsletter szkolny)..." />
+          <button id="saveNewTemplateBtn" class="btn btn-primary">
+            <i data-lucide="plus"></i>
+            <span>Zapisz</span>
+          </button>
+        </div>
+        <div id="customTemplatesList" class="templates-list"></div>
+      </div>
+      <div class="modal-footer modal-footer-between">
+        <div class="modal-footer-left">
+          <button id="exportTemplatesBtn" class="btn btn-ghost btn-sm">
+            <i data-lucide="download"></i>
+            <span>Eksportuj szablony</span>
+          </button>
+          <label class="btn btn-ghost btn-sm file-label">
+            <i data-lucide="upload"></i>
+            <span>Importuj szablony</span>
+            <input type="file" id="importTemplatesInput" accept=".json,application/json" hidden />
+          </label>
+        </div>
+        <button class="btn btn-ghost" data-close-modal="templatesModal">Zamknij</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Konfiguracja GAS -->
   <div id="settingsModal" class="modal-backdrop hidden">
     <div class="modal">
       <div class="modal-header">
         <h3>Połączenie z Google Apps Script</h3>
-        <button class="icon-btn" data-close-modal="settingsModal">✕</button>
+        <button class="icon-btn" data-close-modal="settingsModal" title="Zamknij">
+          <i data-lucide="x"></i>
+        </button>
       </div>
       <div class="modal-body">
         <p class="hint">
@@ -124,26 +214,39 @@
           <input id="gasSenderNameInput" type="text" placeholder="np. Kacper Chlanda" />
         </label>
         <label class="field">
-          <span>Alias nadawcy (opcjonalnie, musi być zweryfikowany w Gmailu)</span>
+          <span>Alias nadawcy (opcjonalnie, zweryfikowany w Gmailu)</span>
           <input id="gasFromAliasInput" type="email" placeholder="np. hello@ksperix.dev (puste = domyślny)" />
         </label>
         <div id="gasTestResult" class="status-box hidden"></div>
       </div>
       <div class="modal-footer">
-        <button id="testGasBtn" class="btn btn-secondary">Testuj połączenie i pobierz podpis</button>
+        <button id="testGasBtn" class="btn btn-secondary">Testuj i pobierz podpis</button>
         <button id="saveGasBtn" class="btn btn-primary">Zapisz ustawienia</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Wysyłka / Szkic -->
+  <!-- Modal: Wysyłka / Szkic / Planowanie -->
   <div id="sendModal" class="modal-backdrop hidden">
-    <div class="modal">
+    <div class="modal modal-medium">
       <div class="modal-header">
-        <h3>Wyślij lub zapisz jako szkic</h3>
-        <button class="icon-btn" data-close-modal="sendModal">✕</button>
+        <h3>Wysyłka i planowanie</h3>
+        <button class="icon-btn" data-close-modal="sendModal" title="Zamknij">
+          <i data-lucide="x"></i>
+        </button>
       </div>
-      <div class="modal-body">
+      <div class="modal-tabs">
+        <button id="sendTabComposeBtn" class="modal-tab active">
+          <i data-lucide="send"></i>
+          <span>Wyślij / Zaplanuj</span>
+        </button>
+        <button id="sendTabQueueBtn" class="modal-tab">
+          <i data-lucide="clock"></i>
+          <span>Zaplanowane</span>
+        </button>
+      </div>
+
+      <div id="sendComposePane" class="modal-body">
         <label class="field">
           <span>Odbiorca (Do) — możesz podać kilka po przecinku</span>
           <input id="sendToInput" type="text" placeholder="odbiorca@example.com" />
@@ -151,11 +254,11 @@
         <div class="field-row">
           <label class="field">
             <span>DW / CC (opcjonalnie)</span>
-            <input id="sendCcInput" type="text" placeholder="" />
+            <input id="sendCcInput" type="text" />
           </label>
           <label class="field">
             <span>UDW / BCC (opcjonalnie)</span>
-            <input id="sendBccInput" type="text" placeholder="" />
+            <input id="sendBccInput" type="text" />
           </label>
         </div>
         <div class="field-row">
@@ -164,7 +267,7 @@
             <input id="sendNameInput" type="text" placeholder="np. Kacper Chlanda" />
           </label>
           <label class="field">
-            <span>Odpowiedz do (Reply-To, opcjonalnie)</span>
+            <span>Odpowiedz do (Reply-To)</span>
             <input id="sendReplyToInput" type="email" placeholder="hello@ksperix.dev" />
           </label>
         </div>
@@ -174,27 +277,65 @@
         </label>
         <label class="inline-check">
           <input type="checkbox" id="sendIncludeSigInput" checked />
-          <span>Dołącz mój podpis HTML z Gmaila (przez Gmail API SendAs)</span>
+          <span>Dołącz mój podpis HTML z Gmaila (Gmail API SendAs)</span>
         </label>
-        <div class="radio-group">
+
+        <div class="radio-group radio-group-3">
           <label class="radio-card">
             <input type="radio" name="sendAction" id="sendActionDraft" value="draft" checked />
             <div>
-              <strong>Utwórz Szkic (Draft)</strong>
-              <span>Najbezpieczniejsze — sprawdzisz go jeszcze w Gmailu</span>
+              <strong>Szkic</strong>
+              <span>Zapisz w Wersjach roboczych</span>
             </div>
           </label>
           <label class="radio-card">
             <input type="radio" name="sendAction" id="sendActionNow" value="send" />
             <div>
-              <strong>Wyślij natychmiast</strong>
-              <span>Wiadomość wyjdzie od razu na podany adres</span>
+              <strong>Wyślij teraz</strong>
+              <span>Natychmiastowa wysyłka</span>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="sendAction" id="sendActionSchedule" value="schedule" />
+            <div>
+              <strong>Zaplanuj</strong>
+              <span>Wyślij o wybranej porze</span>
             </div>
           </label>
         </div>
+
+        <div id="scheduleFields" class="schedule-fields hidden">
+          <label class="field">
+            <span>Data i godzina wysyłki (Twój czas lokalny)</span>
+            <input id="sendScheduleInput" type="datetime-local" />
+          </label>
+          <div class="quick-presets">
+            <button type="button" class="btn btn-ghost btn-sm" data-preset="1h">Za 1 godz.</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset="tomorrow9">Jutro 09:00</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset="tomorrow18">Jutro 18:00</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset="nextmon9">Pon. 09:00</button>
+          </div>
+          <p class="hint">
+            Wiadomość trafi do kolejki na Google Drive (<code>MailStudioQueue</code>). Trigger GAS sprawdza kolejkę co 5 minut i wysyła ją automatycznie.
+          </p>
+        </div>
+
         <div id="sendStatusBox" class="status-box hidden"></div>
       </div>
-      <div class="modal-footer">
+
+      <div id="sendQueuePane" class="modal-body hidden">
+        <div class="queue-header">
+          <span class="hint">Lista wiadomości czekających na wysyłkę w Google Apps Script:</span>
+          <button id="refreshQueueBtn" class="btn btn-ghost btn-sm">
+            <i data-lucide="refresh-cw"></i>
+            <span>Odśwież</span>
+          </button>
+        </div>
+        <div id="queueStatusBox" class="status-box hidden"></div>
+        <div id="scheduledList" class="scheduled-list"></div>
+      </div>
+
+      <div id="sendModalFooter" class="modal-footer">
         <button class="btn btn-ghost" data-close-modal="sendModal">Anuluj</button>
         <button id="executeSendBtn" class="btn btn-primary">Wykonaj</button>
       </div>
@@ -206,20 +347,26 @@
     <div class="modal modal-wide">
       <div class="modal-header">
         <h3>Wygenerowany kod HTML (inline CSS / tabele)</h3>
-        <button class="icon-btn" data-close-modal="htmlModal">✕</button>
+        <button class="icon-btn" data-close-modal="htmlModal" title="Zamknij">
+          <i data-lucide="x"></i>
+        </button>
       </div>
       <div class="modal-body">
         <textarea id="htmlOutputArea" class="code-area" readonly></textarea>
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" data-close-modal="htmlModal">Zamknij</button>
-        <button id="copyModalHtmlBtn" class="btn btn-primary">Kopiuj cały HTML</button>
+        <button id="copyModalHtmlBtn" class="btn btn-primary">
+          <i data-lucide="copy"></i>
+          <span>Kopiuj cały HTML</span>
+        </button>
       </div>
     </div>
   </div>
 
   <div id="toastContainer" class="toast-container"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.544.0/dist/umd/lucide.min.js"></script>
   <script src="templates.js"></script>
   <script src="blocks.js"></script>
   <script src="app.js"></script>
