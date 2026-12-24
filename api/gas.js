@@ -6,7 +6,14 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-const ALLOWED_ACTIONS = new Set(['getSignature', 'draft', 'send']);
+const ALLOWED_ACTIONS = new Set([
+  'getSignature',
+  'draft',
+  'send',
+  'schedule',
+  'listScheduled',
+  'cancelScheduled',
+]);
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -16,13 +23,13 @@ module.exports = async (req, res) => {
   }
 
   const gasUrl = (process.env.GAS_WEBAPP_URL || '').trim();
-  const gasToken = (process.env.GAS_TOKEN || '').trim();
+  const gasToken = (process.env.MAIL_STUDIO_TOKEN || process.env.GAS_TOKEN || '').trim();
   const appPin = (process.env.APP_ACCESS_PIN || '').trim();
 
   if (!gasUrl || !gasToken || !appPin) {
     return res.status(500).json({
       ok: false,
-      error: 'Brakuje zmiennych środowiskowych na Vercelu (GAS_WEBAPP_URL, GAS_TOKEN lub APP_ACCESS_PIN).',
+      error: 'Brakuje zmiennych środowiskowych na Vercelu (GAS_WEBAPP_URL, MAIL_STUDIO_TOKEN/GAS_TOKEN lub APP_ACCESS_PIN).',
     });
   }
 
