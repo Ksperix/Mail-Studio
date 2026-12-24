@@ -18,6 +18,7 @@
   let selectedBlockId = docState.blocks[0]?.id || null;
   let rightTab = 'block';
   let cachedSignatureHtml = '';
+  let cachedSenderEmail = '';
 
   let previewFrameReady = false;
   let pendingPreviewHtml = null;
@@ -72,6 +73,10 @@
     sendQueuePane: document.getElementById('sendQueuePane'),
     sendModalFooter: document.getElementById('sendModalFooter'),
     sendToInput: document.getElementById('sendToInput'),
+    recipientSummary: document.getElementById('recipientSummary'),
+    sendModeWrap: document.getElementById('sendModeWrap'),
+    ccBccRow: document.getElementById('ccBccRow'),
+    ccBccNotice: document.getElementById('ccBccNotice'),
     sendCcInput: document.getElementById('sendCcInput'),
     sendBccInput: document.getElementById('sendBccInput'),
     sendReplyToInput: document.getElementById('sendReplyToInput'),
@@ -206,6 +211,11 @@
     el.gasStatusDot?.classList.toggle('ok', Boolean(gasConfig.pin));
   }
 
+  function syncMetaInputs() {
+    if (el.metaSubject) el.metaSubject.value = docState.subject || '';
+    if (el.metaPreheader) el.metaPreheader.value = docState.preheader || '';
+  }
+
   function toast(message) {
     const node = document.createElement('div');
     node.className = 'toast';
@@ -278,8 +288,7 @@
     next.blocks = ensureUniqueBlockIds(next.blocks);
     docState = next;
     selectedBlockId = docState.blocks[0]?.id || null;
-    el.metaSubject.value = docState.subject || '';
-    el.metaPreheader.value = docState.preheader || '';
+    syncMetaInputs();
     renderBlockList();
     renderInspector();
     updatePreviewAndPersist({ resetScroll: true });
@@ -1047,6 +1056,11 @@
       const t = docState.theme;
       root.append(
         makeSection(
+          'Wiadomość',
+          makeField('Temat wiadomości', makeTextInput(docState.subject || '', (v) => (docState.subject = v), 'Wpisz temat wiadomości...')),
+          makeField('Preheader (podgląd w skrzynce)', makeTextInput(docState.preheader || '', (v) => (docState.preheader = v), 'Krótki tekst podglądu...'))
+        ),
+        makeSection(
           'Kolory i karta główna',
           makeColorField('Tło zewnętrzne maila', t.outerBg, (v) => (t.outerBg = v)),
           makeColorField('Tło głównej karty', t.cardBg, (v) => (t.cardBg = v)),
@@ -1400,7 +1414,7 @@
     refreshIcons();
   }
 
-  // Walidacja i normalizacja listy odbiorców (obsługuje przecinki i średniki, również poza cudzysłowami)
+  // Walidacja i normalizacja listy odbiorców (przecinki, średniki i nowe linie, również poza cudzysłowami)
   function splitRecipientList(raw) {
     const input = String(raw || '').trim();
     if (!input) return [];
@@ -1425,7 +1439,7 @@
         current += ch;
         continue;
       }
-      if ((ch === ',' || ch === ';') && !inQuotes) {
+      if ((ch === ',' || ch === ';' || ch === '\n' || ch === '\r') && !inQuotes) {
         const trimmed = current.trim();
         if (trimmed) parts.push(trimmed);
         current = '';
@@ -1438,18 +1452,86 @@
     return parts;
   }
 
-  function validateRecipients(raw, fieldLabel) {
-    const items = splitRecipientList(raw);
-    if (!items.length) return { value: '', error: '' };
+  function extractEmailAddress(entry) {
+    const m = String(entry || '').match(/<([^<>]+)>$/);
+    return (m ? m[1] : entry).trim();
+  }
+
+  function parseRecipients(raw) {
     const emailRe = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+    const items = splitRecipientList(raw);
+    const seen = new Set();
+    const valid = [];
+    const invalid = [];
+    let duplicates = 0;
+
     for (const entry of items) {
-      const m = entry.match(/<([^<>]+)>$/);
-      const addr = (m ? m[1] : entry).trim();
+      const addr = extractEmailAddress(entry);
       if (!emailRe.test(addr)) {
-        return { value: '', error: `Niepoprawny adres e-mail w polu „${fieldLabel}”: ${entry}` };
+        invalid.push(entry);
+        continue;
+      }
+      const key = addr.toLowerCase();
+      if (seen.has(key)) {
+        duplicates++;
+        continue;
+      }
+      seen.add(key);
+      valid.push(entry);
+    }
+
+    return { valid, invalid, duplicates };
+  }
+
+  function validateRecipients(raw, fieldLabel) {
+    const parsed = parseRecipients(raw);
+    if (parsed.invalid.length > 0) {
+      return {
+        value: '',
+        list: [],
+        error: `Niepoprawny adres e-mail w polu „${fieldLabel}”: ${parsed.invalid[0]}`,
+      };
+    }
+    return {
+      value: parsed.valid.join(', '),
+      list: parsed.valid,
+      error: '',
+    };
+  }
+
+  function getSelectedSendMode() {
+    return document.querySelector('input[name="sendMode"]:checked')?.value || 'separate';
+  }
+
+  function syncRecipientUI() {
+    const parsed = parseRecipients(el.sendToInput.value);
+    const isMulti = parsed.valid.length > 1;
+    const isSeparate = isMulti && getSelectedSendMode() === 'separate';
+
+    if (el.recipientSummary) {
+      if (parsed.valid.length === 0 && parsed.invalid.length === 0) {
+        el.recipientSummary.className = 'recipient-summary hidden';
+        el.recipientSummary.textContent = '';
+      } else {
+        const parts = [];
+        if (parsed.valid.length > 0) {
+          parts.push(`Poprawne adresy: ${parsed.valid.length}`);
+        }
+        if (parsed.duplicates > 0) {
+          parts.push(`pominięto duplikatów: ${parsed.duplicates}`);
+        }
+        if (parsed.invalid.length > 0) {
+          parts.push(`błędne: ${parsed.invalid.join(', ')}`);
+        }
+        el.recipientSummary.className = 'recipient-summary';
+        el.recipientSummary.style.color = parsed.invalid.length > 0 ? '#dc2626' : '';
+        el.recipientSummary.textContent = parts.join(' • ');
       }
     }
-    return { value: items.join(', '), error: '' };
+
+    el.sendModeWrap?.classList.toggle('hidden', !isMulti);
+    el.ccBccRow?.classList.toggle('hidden', isSeparate);
+    el.ccBccNotice?.classList.toggle('hidden', !isSeparate);
   }
 
   // Komunikacja z Vercel serverless proxy (/api/gas)
@@ -1609,18 +1691,20 @@
 
     populateTemplateSelect();
     buildAddBlockPopover();
+    syncMetaInputs();
 
-    el.metaSubject.value = docState.subject || '';
-    el.metaPreheader.value = docState.preheader || '';
-
-    el.metaSubject.addEventListener('input', () => {
-      docState.subject = el.metaSubject.value;
-      updatePreviewAndPersist();
-    });
-    el.metaPreheader.addEventListener('input', () => {
-      docState.preheader = el.metaPreheader.value;
-      updatePreviewAndPersist();
-    });
+    if (el.metaSubject) {
+      el.metaSubject.addEventListener('input', () => {
+        docState.subject = el.metaSubject.value;
+        updatePreviewAndPersist();
+      });
+    }
+    if (el.metaPreheader) {
+      el.metaPreheader.addEventListener('input', () => {
+        docState.preheader = el.metaPreheader.value;
+        updatePreviewAndPersist();
+      });
+    }
 
     el.newFromTemplateBtn.addEventListener('click', () => {
       const val = el.templateSelect.value;
@@ -1761,7 +1845,7 @@
 
     el.copyHtmlBtn.addEventListener('click', async () => {
       const ok = await copyTextSafe(renderEmailHtml(docState));
-      toast(ok ? 'Skopiowano kod HTML do schowka!' : 'Nie udało się skopiować HTML — użyj przycisku „Kod HTML”.');
+      toast(ok ? 'Skopiowano kod HTML do schowka!' : 'Nie udało się skopiować HTML — użyj przycisku „Kod”.');
     });
 
     el.copyVisualBtn.addEventListener('click', async () => {
@@ -1830,12 +1914,16 @@
     });
 
     el.saveGasBtn.addEventListener('click', () => {
+      const nextPin = el.gasPinInput.value.trim();
       const nextAlias = el.gasFromAliasInput.value.trim();
-      if (nextAlias.toLowerCase() !== (gasConfig.fromAlias || '').toLowerCase()) {
+      if (nextPin !== (gasConfig.pin || '')) {
+        cachedSenderEmail = '';
+      }
+      if (nextAlias.toLowerCase() !== (gasConfig.fromAlias || '').toLowerCase() || nextPin !== (gasConfig.pin || '')) {
         cachedSignatureHtml = '';
       }
       gasConfig = {
-        pin: el.gasPinInput.value.trim(),
+        pin: nextPin,
         rememberPin: el.gasRememberPinInput.checked,
         senderName: el.gasSenderNameInput.value.trim(),
         fromAlias: nextAlias,
@@ -1864,6 +1952,7 @@
         };
         saveGasConfig();
         cachedSignatureHtml = res.signature || '';
+        cachedSenderEmail = res.email || '';
         const aliasInfo = res.email ? `Zalogowano jako: ${res.email}. ` : '';
         const sigInfo = cachedSignatureHtml
           ? 'Pobrano Twój podpis HTML z Gmail API!'
@@ -1889,9 +1978,15 @@
         applySchedulePreset('1h');
       }
 
+      syncRecipientUI();
       switchSendTab('compose');
       syncSendActionUI();
       openModal('sendModal');
+    });
+
+    el.sendToInput.addEventListener('input', syncRecipientUI);
+    document.querySelectorAll('input[name="sendMode"]').forEach((radio) => {
+      radio.addEventListener('change', syncRecipientUI);
     });
 
     el.sendTabComposeBtn.addEventListener('click', () => switchSendTab('compose'));
@@ -1907,13 +2002,24 @@
 
     el.executeSendBtn.addEventListener('click', async () => {
       const toCheck = validateRecipients(el.sendToInput.value, 'Do');
-      if (!toCheck.value) {
+      if (toCheck.error || toCheck.list.length === 0) {
         return setStatus(el.sendStatusBox, 'error', toCheck.error || 'Podaj adres odbiorcy.');
       }
-      const ccCheck = validateRecipients(el.sendCcInput.value, 'DW / CC');
-      if (ccCheck.error) return setStatus(el.sendStatusBox, 'error', ccCheck.error);
-      const bccCheck = validateRecipients(el.sendBccInput.value, 'UDW / BCC');
-      if (bccCheck.error) return setStatus(el.sendStatusBox, 'error', bccCheck.error);
+
+      const isMulti = toCheck.list.length > 1;
+      const sendMode = isMulti ? getSelectedSendMode() : 'single';
+
+      let ccValue = '';
+      let bccValue = '';
+      if (sendMode !== 'separate') {
+        const ccCheck = validateRecipients(el.sendCcInput.value, 'DW / CC');
+        if (ccCheck.error) return setStatus(el.sendStatusBox, 'error', ccCheck.error);
+        const bccCheck = validateRecipients(el.sendBccInput.value, 'UDW / BCC');
+        if (bccCheck.error) return setStatus(el.sendStatusBox, 'error', bccCheck.error);
+        ccValue = ccCheck.value;
+        bccValue = bccCheck.value;
+      }
+
       const replyToCheck = validateRecipients(el.sendReplyToInput.value, 'Reply-To');
       if (replyToCheck.error) return setStatus(el.sendStatusBox, 'error', replyToCheck.error);
 
@@ -1929,11 +2035,8 @@
         }
       })();
 
-      const payload = {
+      const basePayload = {
         action,
-        to: toCheck.value,
-        cc: ccCheck.value,
-        bcc: bccCheck.value,
         replyTo: replyToCheck.value,
         senderName: el.sendNameInput.value.trim(),
         fromAlias: gasConfig.fromAlias || '',
@@ -1952,22 +2055,89 @@
         if (Number.isNaN(sendDate.getTime()) || sendDate.getTime() < Date.now() + 60 * 1000) {
           return setStatus(el.sendStatusBox, 'error', 'Wybierz termin przynajmniej za 1 minutę od teraz.');
         }
-        payload.sendAtIso = sendDate.toISOString();
+        basePayload.sendAtIso = sendDate.toISOString();
       }
 
       el.executeSendBtn.disabled = true;
-      setStatus(
-        el.sendStatusBox,
-        'info',
-        action === 'draft'
-          ? 'Tworzenie szkicu w Gmailu...'
-          : action === 'schedule'
-            ? 'Planowanie wiadomości w kolejce GAS...'
-            : 'Wysyłanie wiadomości...'
-      );
 
       try {
-        const res = await callGas(payload);
+        if (sendMode === 'separate') {
+          const total = toCheck.list.length;
+          let succeeded = 0;
+          const failed = [];
+          const warnings = new Set();
+
+          for (let i = 0; i < total; i++) {
+            const recipient = toCheck.list[i];
+            setStatus(
+              el.sendStatusBox,
+              'info',
+              action === 'draft'
+                ? `Tworzenie szkiców (${i + 1}/${total})...`
+                : action === 'schedule'
+                  ? `Planowanie wysyłki (${i + 1}/${total})...`
+                  : `Wysyłanie (${i + 1}/${total})...`
+            );
+            try {
+              const res = await callGas({
+                ...basePayload,
+                to: recipient,
+                cc: '',
+                bcc: '',
+              });
+              succeeded++;
+              if (res.warning) warnings.add(res.warning);
+            } catch (err) {
+              failed.push(`${recipient} (${err.message})`);
+            }
+          }
+
+          const warnSuffix = warnings.size ? ` (${[...warnings].join(' ')})` : '';
+          if (failed.length === 0) {
+            const verb = action === 'draft' ? 'Utworzono szkice' : action === 'schedule' ? 'Zaplanowano wiadomości' : 'Wysłano wiadomości';
+            setStatus(el.sendStatusBox, 'ok', `${verb}: ${succeeded}/${total}.${warnSuffix}`);
+          } else {
+            setStatus(el.sendStatusBox, 'error', `Powodzenie: ${succeeded}/${total}. Błędy: ${failed.join('; ')}${warnSuffix}`);
+          }
+          return;
+        }
+
+        let targetTo = toCheck.value;
+        let targetBcc = bccValue;
+
+        if (sendMode === 'bcc') {
+          let selfEmail = gasConfig.fromAlias || cachedSenderEmail;
+          if (!selfEmail) {
+            setStatus(el.sendStatusBox, 'info', 'Sprawdzanie adresu nadawcy...');
+            const sigRes = await callGas({ action: 'getSignature', fromAlias: gasConfig.fromAlias || '' });
+            cachedSenderEmail = sigRes.email || '';
+            if (!cachedSignatureHtml && sigRes.signature) cachedSignatureHtml = sigRes.signature;
+            selfEmail = cachedSenderEmail;
+          }
+          if (!selfEmail) {
+            return setStatus(el.sendStatusBox, 'error', 'Nie udało się ustalić Twojego adresu nadawcy dla trybu UDW. Uruchom najpierw „Testuj i pobierz podpis” w oknie GAS.');
+          }
+          const combinedBcc = parseRecipients([...toCheck.list, ...splitRecipientList(bccValue)].join(', '));
+          targetTo = selfEmail;
+          targetBcc = combinedBcc.valid.join(', ');
+        }
+
+        setStatus(
+          el.sendStatusBox,
+          'info',
+          action === 'draft'
+            ? 'Tworzenie szkicu w Gmailu...'
+            : action === 'schedule'
+              ? 'Planowanie wiadomości w kolejce GAS...'
+              : 'Wysyłanie wiadomości...'
+        );
+
+        const res = await callGas({
+          ...basePayload,
+          to: targetTo,
+          cc: ccValue,
+          bcc: targetBcc,
+        });
         setStatus(el.sendStatusBox, 'ok', res.message + (res.warning ? ` (${res.warning})` : ''));
       } catch (err) {
         setStatus(el.sendStatusBox, 'error', err.message);
